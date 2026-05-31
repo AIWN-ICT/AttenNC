@@ -27,6 +27,13 @@ def generation_rank(node, generation_id):
     return np.linalg.matrix_rank(get_generation_buffer(node, generation_id))
 
 
+def generation_unique_source_packet_count(node, generation_id):
+    """Return number of unique source-emission indices seen for one generation."""
+    if not hasattr(node, 'generation_source_packet_indices'):
+        node.generation_source_packet_indices = {}
+    return len(node.generation_source_packet_indices.setdefault(generation_id, set()))
+
+
 def aggregate_generation_packet_count(node):
     """Count packets across all generation-specific buffers for a node."""
     if hasattr(node, 'generation_datamemory') and node.generation_datamemory:

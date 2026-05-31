@@ -137,6 +137,7 @@ def build_agents(config, skip_compile=False):
 
 
 
+
 def main(argv=None):
     """Run evaluation with pretrained checkpoints and export summary metrics."""
     args = build_parser().parse_args(argv)
@@ -187,6 +188,7 @@ def main(argv=None):
         metrics["avg_s_f"],
         str(metrics_dir),
     )
+    data_processor.save_delay_cdf_plot(metrics.get("decode_delay_stats", []), str(result_dir))
 
     print(f"Test done. avg_s_f={metrics['avg_s_f']:.4f}, avg_overhead={metrics['avg_overhead']:.4f}")
 

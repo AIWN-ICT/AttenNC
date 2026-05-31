@@ -425,4 +425,5 @@ def run_evaluate(
         "is_best": is_best,
         "best_state": (np_random_state, random_state),
         "source_send_count_list": source_send_count_list,
+        "decode_delay_stats": decode_delay_stats,
     }

@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from coding_actions import act, p_xor
-from coding_buffers import calculate_decode_compute_delay_us, generation_rank, get_generation_buffer
+from coding_buffers import calculate_decode_compute_delay_us, generation_rank, generation_unique_source_packet_count, get_generation_buffer
 from forwarding import forward_data
 from link_events import make_destination_decode_ack, make_reward_ack
 from link_utils import calculate_link_delay_us
@@ -250,6 +250,7 @@ def execute_source_slot(test_nodelist, params: SourceSlotParams):
         current_hop=params.source_id,
         path=[params.source_id],
         create_time=round(params.simulated_network_time, 2),
+        source_packet_index=packet_sequence,
     )
     params.generation_start_times.setdefault(source_packet.generation_id, source_packet.create_time)
     rewards, simulated_network_time = forward_data(
@@ -454,7 +455,11 @@ def execute_relay_slot(test_nodelist, params: RelaySlotParams):
         generation_id = relay_packet.generation_id
         decode_start_wall_time = time.time()
         current_des_rank = generation_rank(test_nodelist[params.node_num - 1], generation_id)
-        if current_des_rank == params.K:
+        unique_source_packet_count = generation_unique_source_packet_count(
+            test_nodelist[params.node_num - 1],
+            generation_id,
+        )
+        if current_des_rank == params.K and unique_source_packet_count >= params.K:
             decode_compute_delay_us = calculate_decode_compute_delay_us(
                 params.K,
                 decode_start_wall_time,

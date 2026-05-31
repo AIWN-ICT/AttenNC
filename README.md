@@ -212,6 +212,7 @@ By default, artifacts are written to mode-specific subfolders (`selection_on/` /
   - in testing: mean value over `Max_test` runs
 - `packet_log/`: packet transmission count CSV files
 - `data_attenNC/`: aggregated decode-probability and related metrics
+  - includes summary statistics suitable for plotting decode-latency CDF (cumulative distribution), used as a supplementary stability/comparison view
 - `models/checkpoints/`: local training checkpoints (typically untracked)
 - `models/examples/`: lightweight demo checkpoints for reproducibility
 

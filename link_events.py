@@ -42,12 +42,17 @@ class LinkEventManager:
         """Apply one delivered data packet to the receiver state and statistics."""
         nodelist[dst].receive_flag = True
         generation_buffer = get_generation_buffer(nodelist[dst], tx_packet.generation_id)
+        if not hasattr(nodelist[dst], 'generation_source_packet_indices'):
+            nodelist[dst].generation_source_packet_indices = {}
+        source_index_set = nodelist[dst].generation_source_packet_indices.setdefault(tx_packet.generation_id, set())
         rank1 = np.linalg.matrix_rank(generation_buffer)
         rece_data = np.zeros(K)
         for j in range(K):
             rece_data[j] = tx_data[j]
         generation_buffer.append(rece_data)
         nodelist[dst].datamemory.append(rece_data)
+        if getattr(tx_packet, 'source_packet_index', -1) >= 0:
+            source_index_set.add(int(tx_packet.source_packet_index))
         rank2 = np.linalg.matrix_rank(generation_buffer)
 
         # Update decentralized local coding statistics on the receiving node.

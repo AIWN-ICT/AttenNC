@@ -1,9 +1,17 @@
-"""CSV helpers for aggregating evaluation metrics and packet counts."""
+"""CSV helpers for aggregating evaluation metrics, packet counts, and plots."""
 
 import csv
 import os
 
+import matplotlib.pyplot as plt
+import matplotlib as mpl
+from matplotlib.ticker import MultipleLocator
 import numpy as np
+
+from config import ENABLE_RELAY_CODING_SELECTION
+
+plt.rcParams['axes.unicode_minus'] = False
+mpl.rcParams['font.family'] = 'Arial'
 
 
 def std_dev(data):
@@ -47,3 +55,82 @@ def write_results_to_csv(name, decode_probabilities, avg_overhead, std_dev_count
                 writer.writerow([index, prob, avg_overhead, std_dev_count, avg_s_f])
             else:
                 writer.writerow([index, prob, ''])
+
+
+def save_delay_cdf_plot(
+    delay_samples_s,
+    output_dir,
+    output_name='all_packets_recovery_delay_cdf.png',
+    csv_name='all_packets_recovery_delay_cdf.csv',
+):
+    """Save delay CDF plot and its underlying (delay_ms, cdf) data to CSV."""
+    ensure_folder_exists(output_dir)
+
+    delays_s = np.asarray(delay_samples_s, dtype=float)
+    if delays_s.size == 0:
+        print('No decode-delay samples were collected; skip CDF plot generation.')
+        return
+
+    delays_ms = np.sort(delays_s * 1000.0)
+
+    # Build CDF on uniformly spaced delay coordinates (equal x-axis intervals).
+    # Keep 100 horizontal points (or fewer if samples are fewer).
+    cdf_point_count = min(100, delays_ms.size)
+    x_min_data = float(delays_ms.min())
+    x_max_data = float(delays_ms.max())
+    cdf_delays_ms = np.linspace(x_min_data, x_max_data, cdf_point_count)
+    # Empirical CDF: P(Delay <= x)
+    cdf = np.searchsorted(delays_ms, cdf_delays_ms, side='right') / delays_ms.size
+
+    fig = plt.figure(figsize=(10, 6))
+    ax = fig.add_subplot(111)
+
+    font_format = {'family': 'Arial', 'size': 15}
+    plt.xlabel('All-Packets Recovery Delay (ms)', **font_format)
+    plt.ylabel('Cumulative Probability', **font_format)
+
+    ax.grid(alpha=0.3)
+    ax.yaxis.set_major_locator(MultipleLocator(0.2))
+
+    curve_label = (
+        'AttenNC(w/ node selection)'
+        if ENABLE_RELAY_CODING_SELECTION
+        else 'AttenNC(w/o node selection)'
+    )
+    ax.step(
+        cdf_delays_ms,
+        cdf,
+        where='post',
+        linewidth=1.5,
+        color='#1F77B4',
+        marker='o',
+        markersize=4,
+        markerfacecolor='none',
+        markeredgecolor='#1F77B4',
+        label=curve_label,
+    )
+
+    # Auto-crop axis ranges based on actual data.
+    x_min = float(cdf_delays_ms.min())
+    x_max = float(cdf_delays_ms.max())
+    x_span = max(x_max - x_min, 1e-9)
+    x_pad = x_span * 0.03
+    ax.set_xlim(x_min - x_pad, x_max + x_pad)
+
+    y_min = float(cdf.min())
+    y_max = float(cdf.max())
+    y_span = max(y_max - y_min, 1e-9)
+    y_pad = y_span * 0.05
+    ax.set_ylim(max(0.0, y_min - y_pad), min(1.0, y_max + y_pad))
+
+    plt.legend(loc='lower right', fontsize=14)
+    plt.tight_layout()
+
+    output_path = os.path.join(output_dir, output_name)
+    fig.savefig(output_path, dpi=300, bbox_inches='tight', pad_inches=0)
+    plt.close(fig)
+    csv_path = os.path.join(output_dir, csv_name)
+    with open(csv_path, 'w', newline='') as csvfile:
+        writer = csv.writer(csvfile)
+        writer.writerow(['delay_ms', 'cdf'])
+        writer.writerows(zip(cdf_delays_ms.tolist(), cdf.tolist()))

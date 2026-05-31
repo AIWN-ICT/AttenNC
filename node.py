@@ -34,6 +34,7 @@ class LinkFeedbackPacket:
     success: bool
     reason: str = ""
     create_time: float = 0.0
+    source_packet_index: int = -1
     reward_bonus: float = 0.0
     reverse_path: list = field(default_factory=list)
 
@@ -78,6 +79,7 @@ class NetworkCodedPacket:
     hop_count: int = 0
     path: list = field(default_factory=list)
     create_time: float = 0.0
+    source_packet_index: int = -1
 
     def __post_init__(self):
         """Normalize array fields and initialize the traversed path."""
@@ -134,6 +136,7 @@ class NODE:
         self.receivelen = 0
         self.datamemory = []  # Legacy aggregate buffer; destination rank should use generation_datamemory.
         self.generation_datamemory = {}
+        self.generation_source_packet_indices = {}
         self.sendmemory = []
         self.codememory = np.zeros((R, K))
         self.receive_flag = False
@@ -327,6 +330,7 @@ class NODE:
         self.receivelen = 0
         self.datamemory = []
         self.generation_datamemory = {}
+        self.generation_source_packet_indices = {}
         self.sendmemory = []
         self.codememory.fill(0)
         self.receive_flag = False
