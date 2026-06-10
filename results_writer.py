@@ -4,8 +4,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+
+from config import ENABLE_RELAY_CODING_SELECTION
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,8 @@ class ResultPaths:
     slot_action: Path
     time_stats: Path
     decode_delay: Path
+    decode_delay_pdf: Path
+    decode_delay_pdf_csv: Path
 
 
 def build_result_paths(result_dir: str | Path, episode_idx: int) -> ResultPaths:
@@ -54,6 +59,8 @@ def build_result_paths(result_dir: str | Path, episode_idx: int) -> ResultPaths:
         slot_action=result_dir / f"{episode_tag}_slot_action_log.csv",
         time_stats=result_dir / f"{episode_tag}_inference_time_summary.csv",
         decode_delay=result_dir / f"{episode_tag}_decode_delay_summary.csv",
+        decode_delay_pdf=result_dir / f"{episode_tag}_decode_delay_pdf.png",
+        decode_delay_pdf_csv=result_dir / f"{episode_tag}_decode_delay_pdf.csv",
     )
 
 
@@ -69,6 +76,7 @@ def write_csv_outputs(result_paths: ResultPaths, payload: CsvOutputPayload) -> N
     pd.DataFrame(time_stats_data).to_csv(result_paths.time_stats, index=False)
 
     _write_decode_delay_stats(result_paths.decode_delay, payload, all_times)
+    _write_decode_delay_pdf(result_paths.decode_delay_pdf, result_paths.decode_delay_pdf_csv, payload)
 
 
 def _write_action_counts(output_path: Path, payload: CsvOutputPayload) -> None:
@@ -204,3 +212,57 @@ def _write_decode_delay_stats(output_path: Path, payload: CsvOutputPayload, all_
     ).to_csv(output_path, index=False)
 
     print("avg_network_decode_delay(s):", f"{payload.source_id}-{payload.node_num - 1}", round(avg_network_decode_delay, 6))
+
+
+def _write_decode_delay_pdf(output_path: Path, csv_output_path: Path, payload: CsvOutputPayload) -> None:
+    """Write a smooth PDF curve and per-bin CSV for the decode-delay samples."""
+    delays = np.asarray(payload.decode_delay_stats, dtype=float)
+    if delays.size == 0:
+        print("No decode-delay samples were collected; skip PDF plot generation.")
+        return
+
+    delays_ms = delays * 1000.0
+    bins = min(30, max(5, int(np.sqrt(delays_ms.size))))
+    density, bin_edges = np.histogram(delays_ms, bins=bins, density=True)
+    bin_left_edges = bin_edges[:-1]
+    bin_right_edges = bin_edges[1:]
+    bin_centers = (bin_left_edges + bin_right_edges) / 2.0
+    bin_widths = bin_right_edges - bin_left_edges
+
+    pd.DataFrame(
+        {
+            "bin_left_ms": bin_left_edges,
+            "bin_right_ms": bin_right_edges,
+            "bin_center_ms": bin_centers,
+            "bin_width_ms": bin_widths,
+            "pdf": density,
+        }
+    ).to_csv(csv_output_path, index=False)
+
+    # Interpolate the histogram-based density to form a smooth curve.
+    if bin_centers.size >= 2:
+        curve_x = np.linspace(bin_centers.min(), bin_centers.max(), 400)
+        curve_y = np.interp(curve_x, bin_centers, density)
+    else:
+        curve_x = bin_centers
+        curve_y = density
+
+    fig = plt.figure(figsize=(10, 6))
+    ax = fig.add_subplot(111)
+    color = "#1F77B4"
+    curve_label = (
+        "AttenNC(w/ node selection)"
+        if ENABLE_RELAY_CODING_SELECTION
+        else "AttenNC(w/o node selection)"
+    )
+    ax.plot(curve_x, curve_y, linewidth=2.0, color=color, label=curve_label)
+    ax.fill_between(curve_x, curve_y, color=color, alpha=0.18)
+
+    font_format = {"family": "Arial", "size": 15}
+    ax.set_xlabel("Decode Delay (ms)", **font_format)
+    ax.set_ylabel("Probability Density", **font_format)
+    ax.grid(alpha=0.3)
+    ax.legend(loc="best", fontsize=14)
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=300, bbox_inches="tight", pad_inches=0)
+    plt.close(fig)
