@@ -201,6 +201,16 @@ In short: `--mode on` trains/tests Source DQN + Relay DQN + GNN, while `--mode o
 
 For the complete checkpoint layout and naming/saving rules (including `episode_<index>` best-checkpoint folders), see [`models/README.md`](./models/README.md).
 
+## Rank and decodability (GF(2))
+
+Coding vectors are XOR combinations of source packets, so they live in GF(2). Every rank/decode/reward decision uses `coding_buffers.finite_field_rank`, which performs Gaussian elimination over GF(`field_size`) with modular inverses instead of the real-valued `np.linalg.matrix_rank` SVD estimate.
+
+The two definitions disagree on such packets: `[1, 1, 0]`, `[1, 0, 1]`, `[0, 1, 1]` sum to zero modulo 2 (rank 2), while the same rows are linearly independent over R (rank 3). Using the real-valued rank therefore overestimates decodability and gives the source/reward signals a rank increase that the destination cannot actually decode.
+
+- `CODING_FIELD_SIZE` (default `2`) selects the field. `field_size` must be prime, since every non-zero element needs a modular inverse; passing a composite size raises `ValueError`.
+- `finite_field_rank(matrix, field_size=CODING_FIELD_SIZE)` returns `0` for an empty buffer and accepts integral floats, so existing `np.zeros(K)` buffers work unchanged.
+- `tests/test_finite_field_rank.py` cross-checks the implementation against an independent bitmask elimination and covers the GF(2)/R discrepancy (`python3 tests/test_finite_field_rank.py`).
+
 ## Outputs
 
 By default, artifacts are written to mode-specific subfolders (`selection_on/` / `selection_off/`) under:
