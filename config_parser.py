@@ -1,5 +1,7 @@
 """Load simulation and training settings from the project config modules."""
 
+import os
+
 import config
 import config_topology
 
@@ -41,7 +43,11 @@ def load_config():
         'enable_relay_coding_selection': getattr(config, 'ENABLE_RELAY_CODING_SELECTION', True),
         'relay_coding_mode': getattr(config, 'RELAY_CODING_MODE', 'auto'),
         'slot_duration': getattr(config, 'SLOT_DURATION', getattr(config, 'slot_duration', 1.0)),
-        'frame_slot': getattr(config_topology, 'FRAME_SLOT', getattr(config, 'FRAME_SLOT', None)),
+        'frame_slot': (
+            getattr(config, 'FRAME_SLOT', None)
+            if os.environ.get('ATTNC_FRAME_SLOT', '').strip().lower() == 'manual'
+            else getattr(config_topology, 'FRAME_SLOT', getattr(config, 'FRAME_SLOT', None))
+        ),
         'slot_list': getattr(config, 'SLOT_LIST', None),
         'packet_payload_length': getattr(config, 'PACKET_PAYLOAD_LENGTH', config.K),
         'coefficient_bits': getattr(config, 'COEFFICIENT_BITS', 1),
