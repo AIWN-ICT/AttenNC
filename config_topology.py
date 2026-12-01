@@ -67,16 +67,17 @@ if _SELECTED_TOPOLOGY:
         node_positions,
     ) = _build_paper_topology(_SELECTED_TOPOLOGY)
 
-    # The legacy FRAME_SLOT in config.py only covers the 8-node graph.  For any
-    # other paper topology derive an equivalent TDMA schedule so that every
-    # relay has a transmit slot; keep the legacy schedule for N = 6.
-    if node_num != 8:
-        from config_topology_paper import build_frame_slot as _build_frame_slot
 
-        _paper_edges = [
-            (src, dst)
-            for src in range(node_num)
-            for dst in range(node_num)
-            if neighbor_matrix[src][dst]
-        ]
-        FRAME_SLOT = _build_frame_slot(node_num, _paper_edges)
+
+
+# --------------------------------------------------------------------------- #
+# TDMA frame schedule derived from the topology (no hand-written table needed).
+#
+# ``config.FRAME_SLOT`` remains as a legacy fallback: set ATTNC_FRAME_SLOT=manual
+# to keep using it.  Otherwise ``config_parser`` picks up this derived schedule,
+# which reproduces the legacy 8-node assignment exactly while also covering any
+# other topology size.
+# --------------------------------------------------------------------------- #
+from topology_utils import derive_frame_slot as _derive_frame_slot
+
+FRAME_SLOT = _derive_frame_slot(node_num, neighbor_matrix)

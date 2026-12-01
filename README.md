@@ -289,6 +289,21 @@ For the paper's PER sweep, evaluate per error rate and aggregate the
 per-episode source transmissions (`result/.../evaluation_avg_source_sends.txt`)
 into a decoding-probability CDF.
 
+### TDMA schedule
+
+`config_topology.FRAME_SLOT` is derived from the adjacency matrix by
+`topology_utils.derive_frame_slot`: the destination never transmits, the source
+gets slot 1, and every relay gets one slot per upstream branch (its in-degree,
+at least one, capped at `max_slots_per_node=4`).
+
+For the default 8-node graph this reproduces the former hand-written table
+exactly (`0:[1], 1:[2], 2:[3], 3:[4], 4:[5], 5:[6,7], 6:[8,9], 7:[0]`), so
+existing results are unchanged, while larger topologies now receive a complete
+schedule automatically instead of leaving nodes 8+ without a transmit slot.
+Set `ATTNC_FRAME_SLOT=manual` to fall back to the hand-written `config.FRAME_SLOT`.
+
+Schedule tests: `python3 tests/test_frame_slot.py`.
+
 ## Notes for GitHub publishing
 
 - Keep source code and documentation in the repository.

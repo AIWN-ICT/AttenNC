@@ -124,9 +124,9 @@ def _layers(node_num, edges):
 def build_frame_slot(node_num, edges):
     """Derive a TDMA frame schedule for a paper topology.
 
-    Mirrors the pattern of the legacy 8-node ``FRAME_SLOT`` in ``config.py``:
-    the destination does not transmit, the source gets slot 1, and every relay
-    gets one slot (two when it has more than one downstream neighbour).
+    Thin wrapper kept for compatibility; the allocation rule itself lives in
+    :func:`topology_utils.derive_frame_slot` (one slot per upstream branch, the
+    destination never transmits) so that it stays identical for every topology.
 
     Args:
         node_num: Total number of nodes (source + relays + destination).
@@ -135,21 +135,12 @@ def build_frame_slot(node_num, edges):
     Returns:
         dict: ``node_id -> list of slot indices``.
     """
-    destination = node_num - 1
-    out_degree = {node: 0 for node in range(node_num)}
-    for src, _dst in edges:
-        out_degree[src] += 1
+    from topology_utils import derive_frame_slot
 
-    frame_slot = {destination: [0], 0: [1]}
-    slot = 2
-    for node in range(1, destination):
-        slots = [slot]
-        slot += 1
-        if out_degree.get(node, 0) >= 2:
-            slots.append(slot)
-            slot += 1
-        frame_slot[node] = slots
-    return frame_slot
+    neighbor_matrix = np.zeros((node_num, node_num))
+    for src, dst in edges:
+        neighbor_matrix[src][dst] = 1
+    return derive_frame_slot(node_num, neighbor_matrix)
 
 
 def build(name, per=None):
