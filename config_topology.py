@@ -42,3 +42,41 @@ node_positions = {
     6: [200, -100],
     7: [300, 0],
 }
+
+# --------------------------------------------------------------------------- #
+# Optional paper topologies (Fig. 5 of the AttenNC paper).
+#
+# The block above is the default 8-node example kept byte-for-byte for the
+# released checkpoints.  Set ATTNC_TOPOLOGY=n5|n6|n15|n20 to replace it with a
+# paper topology, where every link is an erasure channel with PER=ATTNC_PER
+# (default 0.05).  ATTNC_TOPOLOGY=n6 reproduces the same 8-node graph as the
+# default, but with uniform link success probability 1 - PER.
+# --------------------------------------------------------------------------- #
+import os as _os
+
+_SELECTED_TOPOLOGY = _os.environ.get("ATTNC_TOPOLOGY", "").strip().lower()
+if _SELECTED_TOPOLOGY:
+    from config_topology_paper import build as _build_paper_topology
+
+    (
+        node_num,
+        parallel_path,
+        max_nb,
+        neighbor_matrix,
+        links,
+        node_positions,
+    ) = _build_paper_topology(_SELECTED_TOPOLOGY)
+
+    # The legacy FRAME_SLOT in config.py only covers the 8-node graph.  For any
+    # other paper topology derive an equivalent TDMA schedule so that every
+    # relay has a transmit slot; keep the legacy schedule for N = 6.
+    if node_num != 8:
+        from config_topology_paper import build_frame_slot as _build_frame_slot
+
+        _paper_edges = [
+            (src, dst)
+            for src in range(node_num)
+            for dst in range(node_num)
+            if neighbor_matrix[src][dst]
+        ]
+        FRAME_SLOT = _build_frame_slot(node_num, _paper_edges)
