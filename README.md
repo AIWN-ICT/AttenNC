@@ -263,6 +263,32 @@ Relay coding-node selection can be set in code and overridden by CLI:
 
 For reproducible experiments, record exact configuration values used in these files.
 
+### Paper topologies (Fig. 5)
+
+`config_topology.py` keeps the 8-node example as the default. The four
+topologies of the AttenNC paper are available through `config_topology_paper.py`
+and are selected with environment variables:
+
+| Variable | Meaning |
+|---|---|
+| `ATTNC_TOPOLOGY` | `n5`, `n6`, `n15` or `n20` (relay count `N` of Fig. 5). Unset keeps the legacy example. |
+| `ATTNC_PER` | Packet error rate of the uniform erasure channel, default `0.05`. Link success probability is `1 - PER`. |
+
+`n6` is the same 8-node graph as the default example (`S -> {R1,R2,R3}`, cross
+links `R1->{R4,R5}`, `R2->{R5,R6}`, `R3->{R6}`, all relays `-> D`), but with
+uniform link success probability, matching the paper's erasure-channel model.
+`n20` edges are an approximate reconstruction from Fig. 5(d).
+
+Example - reproduce the Fig. 7(a) / Table II setting (K = 5, N = 6):
+
+```bash
+ATTNC_TOPOLOGY=n6 ATTNC_PER=0.05 python main.py test --mode on --skip-compile
+```
+
+For the paper's PER sweep, evaluate per error rate and aggregate the
+per-episode source transmissions (`result/.../evaluation_avg_source_sends.txt`)
+into a decoding-probability CDF.
+
 ## Notes for GitHub publishing
 
 - Keep source code and documentation in the repository.
