@@ -20,8 +20,11 @@ AttenNC is an adaptive learning and simulation framework for generalizable netwo
 - [Quick start](#quick-start)
 - [Mode behavior (`--mode on|off`)](#mode-behavior---mode-onoff)
 - [Outputs](#outputs)
+- [Rank and decodability (GF(2))](#rank-and-decodability-gf2)
 - [Configuration](#configuration)
 - [Recommended `EPISODES` / `Max_test` settings](#recommended-episodes--max_test-settings)
+- [Paper topologies (Fig. 5)](#paper-topologies-fig-5)
+- [TDMA schedule](#tdma-schedule)
 - [Notes for GitHub publishing](#notes-for-github-publishing)
 - [Simulation time model and event scheduling](#simulation-time-model-and-event-scheduling)
 - [Packet loss model](#packet-loss-model)
@@ -35,16 +38,18 @@ AttenNC is an adaptive learning and simulation framework for generalizable netwo
 
 ```text
 AttenNC/
-├─ main.py                 # CLI entry: `train` / `test`
-├─ train.py                # Training workflow
-├─ test.py                 # Test/evaluation command wrapper
-├─ evaluate.py             # Main simulation + evaluation loop
-├─ config.py               # RL/MAC/PHY hyperparameters
-├─ config_topology.py      # Topology and link configuration
-├─ config_parser.py        # Runtime config merge/parse
-├─ simulation_slots.py     # Episode/slot-level simulation orchestration
-├─ utils/                  # Source/Relay DQN, GNN, replay buffer
-└─ models/examples/        # Lightweight demo checkpoints
+├─ main.py                   # CLI entry: `train` / `test`
+├─ train.py                  # Training workflow
+├─ test.py                   # Test/evaluation command wrapper
+├─ evaluate.py               # Main simulation + evaluation loop
+├─ config.py                 # RL/MAC/PHY hyperparameters
+├─ config_topology.py        # Topology, links, TDMA slots (derived)
+├─ config_topology_paper.py  # Paper Fig. 5 topologies (N = 5/6/15/20)
+├─ reproduce_paper_fig7.py   # Reproduce Fig. 7 / Table II metrics
+├─ config_parser.py          # Runtime config merge/parse
+├─ simulation_slots.py       # Episode/slot-level simulation orchestration
+├─ utils/                    # Source/Relay DQN, GNN, replay buffer
+└─ models/examples/          # Lightweight demo checkpoints
 ```
 
 ### 2) Complete file map (full list)
@@ -81,6 +86,13 @@ AttenNC/
 │  ├─ pdu.py
 │  ├─ results_writer.py
 │  └─ data_processor.py
+│
+├─ Topology and reproduction tooling
+│  ├─ config_topology_paper.py # paper Fig. 5 topologies + schedule builder
+│  ├─ reproduce_paper_fig7.py  # P(N_s <= n), N_s, redundancy overhead
+│  └─ tests/
+│     ├─ test_finite_field_rank.py # GF(2) rank unit tests
+│     └─ test_frame_slot.py        # TDMA schedule unit tests
 │
 ├─ Learning modules
 │  └─ utils/
@@ -235,7 +247,8 @@ Main settings:
 - `config.py`: episode count, RL hyperparameters, timing parameters, MAC/PHY packet settings
   - `EPISODES`: number of training episodes in `train` mode.
   - `Max_test`: number of repeated simulation runs used to compute evaluation/test averages.
-- `config_topology.py`: node layout, connectivity, and link structure
+- `config_topology.py`: node layout, connectivity, link structure, and the
+  topology-derived TDMA `FRAME_SLOT` (`topology_utils.derive_frame_slot`)
 
 ### Recommended `EPISODES` / `Max_test` settings
 
@@ -344,6 +357,8 @@ Future direction: evolve from hybrid slot+event scheduling toward event-level co
 AttenNC currently uses a link-quality packet-loss model: each directed link has a delivery probability, and each packet reception is sampled from that probability during simulation.
 
 Per-link delivery probabilities are defined in `config_topology.py` and consumed at runtime.
+
+For the paper topologies (`ATTNC_TOPOLOGY`, see [Paper topologies](#paper-topologies-fig-5)) every link is instead an independent erasure channel with a uniform packet error rate: success probability is `1 - ATTNC_PER` (default `0.05`), matching the paper's `PER in [0, 0.1]` setting. Without `ATTNC_TOPOLOGY` the per-link table above is used unchanged.
 
 Alternative: a SINR/interference-threshold model, where packet success depends on instantaneous signal, noise, and interference.
 
