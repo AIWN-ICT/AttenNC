@@ -1,11 +1,11 @@
 import numpy as np
 
 try:
-    from .coding_buffers import get_generation_buffer, sync_local_neighbor_receivememory_on_ack
+    from .coding_buffers import finite_field_rank, get_generation_buffer, sync_local_neighbor_receivememory_on_ack
     from .node import LinkFeedbackPacket
     from .topology_utils import getneighborNum
 except ImportError:
-    from coding_buffers import get_generation_buffer, sync_local_neighbor_receivememory_on_ack
+    from coding_buffers import finite_field_rank, get_generation_buffer, sync_local_neighbor_receivememory_on_ack
     from node import LinkFeedbackPacket
     from topology_utils import getneighborNum
 
@@ -45,7 +45,7 @@ class LinkEventManager:
         if not hasattr(nodelist[dst], 'generation_source_packet_indices'):
             nodelist[dst].generation_source_packet_indices = {}
         source_index_set = nodelist[dst].generation_source_packet_indices.setdefault(tx_packet.generation_id, set())
-        rank1 = np.linalg.matrix_rank(generation_buffer)
+        rank1 = finite_field_rank(generation_buffer)
         rece_data = np.zeros(K)
         for j in range(K):
             rece_data[j] = tx_data[j]
@@ -53,7 +53,7 @@ class LinkEventManager:
         nodelist[dst].datamemory.append(rece_data)
         if getattr(tx_packet, 'source_packet_index', -1) >= 0:
             source_index_set.add(int(tx_packet.source_packet_index))
-        rank2 = np.linalg.matrix_rank(generation_buffer)
+        rank2 = finite_field_rank(generation_buffer)
 
         # Update decentralized local coding statistics on the receiving node.
         dst_stats = nodelist[dst].local_stats

@@ -5,14 +5,14 @@ import random
 import numpy as np
 
 try:
-    from .coding_buffers import get_generation_buffer
+    from .coding_buffers import finite_field_rank, get_generation_buffer
     from .link_events import make_link_feedback_packet
     from .link_utils import calculate_link_delay_us
     from .network_layers import transmit_tdma
     from .node import NetworkCodedPacket
     from .topology_utils import getneighborNum
 except ImportError:
-    from coding_buffers import get_generation_buffer
+    from coding_buffers import finite_field_rank, get_generation_buffer
     from link_events import make_link_feedback_packet
     from link_utils import calculate_link_delay_us
     from network_layers import transmit_tdma
@@ -188,12 +188,12 @@ def forward_data(
                 l_m = len(generation_buffer)
                 for m in range(l_m):
                     temp_memory.append(generation_buffer[m])
-                rank1 = np.linalg.matrix_rank(temp_memory)
+                rank1 = finite_field_rank(temp_memory)
                 rece_data = np.zeros(K)
                 for j in range(K):
                     rece_data[j] = tx_data[j]
                 temp_memory.append(rece_data)
-                rank2 = np.linalg.matrix_rank(temp_memory)
+                rank2 = finite_field_rank(temp_memory)
                 if rank2 > rank1:
                     reward = extrinsic_reward
                     rank_increased = True
@@ -255,12 +255,12 @@ def forward_data(
                     # Estimate rank impact first, then defer the actual arrival event.
                     generation_buffer = get_generation_buffer(nodelist[i], tx_packet.generation_id)
                     temp_memory = [row for row in generation_buffer]
-                    rank1 = np.linalg.matrix_rank(temp_memory)
+                    rank1 = finite_field_rank(temp_memory)
                     rece_data = np.zeros(K)
                     for j in range(K):
                         rece_data[j] = tx_data[j]
                     temp_memory.append(rece_data)
-                    rank2 = np.linalg.matrix_rank(temp_memory)
+                    rank2 = finite_field_rank(temp_memory)
                     if rank2 > rank1:
                         reward = extrinsic_reward
                         rank_increased = True
